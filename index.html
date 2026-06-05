@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local LLM + RAG Test Case Generator | Langflow</title>
+  <meta name="description" content="Generate QA test cases from PRDs using local LLM, RAG, Langflow, Ollama, and Chroma DB. No cloud API keys required." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #121826;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --green: #34d399;
+      --amber: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .hero {
+      padding: 4rem 1.5rem 3rem;
+      text-align: center;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.18), transparent 40%),
+        radial-gradient(circle at 80% 0%, rgba(34, 211, 238, 0.12), transparent 35%),
+        var(--bg);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.35rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--accent-2);
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      line-height: 1.15;
+      margin-bottom: 1rem;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      margin: 0 auto 2rem;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      color: white;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    section { margin-bottom: 3rem; }
+
+    h2 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+    }
+
+    .card strong { display: block; margin-bottom: 0.35rem; }
+
+    .steps {
+      counter-reset: step;
+      list-style: none;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .steps li {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1rem 1rem 3rem;
+      position: relative;
+    }
+
+    .steps li::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      left: 1rem;
+      top: 1rem;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 50%;
+      background: var(--accent);
+      color: white;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    .note {
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      color: #a7f3d0;
+    }
+
+    .warn {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      color: #fde68a;
+      margin-top: 1rem;
+    }
+
+    .demo-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .demo-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .demo-header span {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .demo-prompt {
+      padding: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(99, 102, 241, 0.06);
+    }
+
+    .demo-prompt label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .demo-prompt p {
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      padding: 0.5rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 900px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #1a2234;
+      color: var(--accent-2);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    td { color: #d1d5db; }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .tag {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: #0f172a;
+    }
+
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .stack span {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+
+    .shots {
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    figure {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    figure img {
+      width: 100%;
+      display: block;
+    }
+
+    figcaption {
+      padding: 0.85rem 1rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .placeholder-shot {
+      min-height: 220px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      background: linear-gradient(180deg, #111827, #0f172a);
+      padding: 2rem;
+      text-align: center;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem 1.5rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+
+    code {
+      background: #1e293b;
+      padding: 0.15rem 0.4rem;
+      border-radius: 6px;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <span class="badge">Langflow · Local LLM · RAG · QA Automation</span>
+    <h1>Local LLM + RAG for Test Case Generation</h1>
+    <p class="subtitle">
+      Turn your PRD into structured QA test cases using a <strong>local AI</strong> (Ollama),
+      vector search (Chroma), and a ready-to-import Langflow workflow. Your documents stay on your machine.
+    </p>
+    <div class="actions">
+      <a class="btn btn-primary" href="RAG_TestCaseGenerator.json" download>Download Workflow JSON</a>
+      <a class="btn btn-secondary" href="https://github.com/Manjusha3010/Local-LLM-RAG-for-Test-case-Generation" target="_blank" rel="noopener">View on GitHub</a>
+      <a class="btn btn-secondary" href="sample/sample-prd.txt" download>Sample PRD</a>
+      <a class="btn btn-secondary" href="Product%20Requirements%20Document_%20VWO%20Login%20Dashboard.pdf" download>Demo PRD (PDF)</a>
+      <a class="btn btn-secondary" href="README.md" target="_blank" rel="noopener">Full Setup Guide</a>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>What it does</h2>
+      <div class="grid">
+        <div class="card"><strong>1. Index your PRD</strong>Upload a PRD file, split it into chunks, and store embeddings in Chroma DB.</div>
+        <div class="card"><strong>2. Retrieve relevant context</strong>Your question triggers similarity search against the indexed PRD.</div>
+        <div class="card"><strong>3. Generate test cases locally</strong>Ollama (<code>gemma3:4b</code>) writes structured test cases with PRD evidence.</div>
+        <div class="card"><strong>4. Stay private &amp; offline</strong>No OpenAI or cloud API keys. Runs with Langflow + Ollama on your PC.</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Sample output (demo)</h2>
+      <p style="color: var(--muted); margin-bottom: 1rem;">
+        This is an example of what the workflow produces after you index a PRD and ask a question in Langflow Playground.
+      </p>
+      <div class="demo-box">
+        <div class="demo-header">
+          <strong>Playground query</strong>
+          <span>Model: gemma3:4b · Embedding: nomic-embed-text</span>
+        </div>
+        <div class="demo-prompt">
+          <label>User requirement</label>
+          <p>Generate test cases for user login with valid and invalid credentials.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Test Case ID</th>
+                <th>Module</th>
+                <th>Scenario</th>
+                <th>Preconditions</th>
+                <th>Steps</th>
+                <th>Expected Result</th>
+                <th>Priority</th>
+                <th>Type</th>
+                <th>PRD Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>TC-001</td>
+                <td>Login</td>
+                <td>Valid credentials</td>
+                <td>User account exists and is active</td>
+                <td>1. Open login page<br>2. Enter valid email and password<br>3. Click Sign In</td>
+                <td>User is authenticated and redirected to dashboard</td>
+                <td>High</td>
+                <td>Positive</td>
+                <td>"Users must sign in with registered email and password."</td>
+              </tr>
+              <tr>
+                <td>TC-002</td>
+                <td>Login</td>
+                <td>Invalid password</td>
+                <td>User account exists</td>
+                <td>1. Open login page<br>2. Enter valid email and wrong password<br>3. Click Sign In</td>
+                <td>Error message shown; user remains on login page</td>
+                <td>High</td>
+                <td>Negative</td>
+                <td>"Invalid credentials must return an authentication error."</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="padding: 1rem 1.25rem;">
+          <div class="tag-row">
+            <span class="tag">PRD-grounded</span>
+            <span class="tag">Markdown table</span>
+            <span class="tag">No invented UI</span>
+            <span class="tag">Evidence required</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Tech stack</h2>
+      <div class="stack">
+        <span>Langflow 1.8.2</span>
+        <span>Ollama</span>
+        <span>Chroma DB</span>
+        <span>RAG</span>
+        <span>gemma3:4b</span>
+        <span>nomic-embed-text</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Quick setup</h2>
+      <ol class="steps">
+        <li>Install <strong>Ollama</strong> and pull models: <code>ollama pull gemma3:4b</code> and <code>ollama pull nomic-embed-text</code></li>
+        <li>Install and run <strong>Langflow</strong> (<code>langflow run</code>)</li>
+        <li>Import <code>RAG_TestCaseGenerator.json</code> into Langflow</li>
+        <li>Update <strong>Persist Directory</strong> on both Chroma DB nodes to a folder on your machine</li>
+        <li>Upload your PRD in the <strong>Read File</strong> node and run indexing</li>
+        <li>Open <strong>Playground</strong>, ask for test cases, and review the markdown table output</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Important note</h2>
+      <p class="note">
+        This Vercel site hosts the <strong>project documentation, demo preview, and workflow files</strong>.
+        The AI workflow itself runs in <strong>Langflow + Ollama on your computer</strong>, not on Vercel.
+        Download the JSON file and follow the setup guide to use it locally.
+      </p>
+      <p class="warn">
+        Try the included <strong>Sample PRD</strong> or your own document (e.g. the VWO Login Dashboard PRD in the repo) when testing locally in Langflow.
+      </p>
+    </section>
+
+    <section>
+      <h2>Screenshots</h2>
+      <div class="shots">
+        <figure>
+          <img src="Screenshot_1.png" alt="Langflow RAG test case generator workflow" />
+          <figcaption>Langflow workflow — PRD ingest, Chroma search, Ollama generation</figcaption>
+        </figure>
+        <figure>
+          <img src="Screenshot-2.png" alt="Generated test cases in Langflow Playground" />
+          <figcaption>Playground output — structured test case table with PRD evidence</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Built with Langflow · Local LLM · RAG · QA Test Case Generation
+  </footer>
+</body>
+</html>
